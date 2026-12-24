@@ -1,0 +1,34 @@
+# Pushing a tag such as v1.2.1 builds the MSI and puts it in a draft release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  msi:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the version
+        shell: bash
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: cargo test --locked
+      - name: Build the MSI
+        shell: powershell
+        run: .\installer\build-installers.ps1 -MsiOnly
+      - name: Create the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Rule-based proxy client for 64-bit Windows 10 and 11, written in Rust.
+
+          **Install:** download the `.msi` below and open it. The installer is not code-signed, so Windows SmartScreen shows a warning: choose **More info**, then **Run anyway**.
+
+          **Upgrade:** exit hproxee from its icon next to the clock, then open the new `.msi`. Your profile stays.
+          NOTES
+          { echo; echo "SHA-256 of the installer: \`$(sha256sum release/*.msi | cut -d' ' -f1)\`"; } >> notes.md
+          gh release create "$GITHUB_REF_NAME" release/*.msi --draft --verify-tag --title "hproxee ${GITHUB_REF_NAME#v}" --notes-file notes.md

@@ -1,0 +1,6 @@
+/target
+/dist
+/release
+# Scripts for trying a build by hand on our own PC
+/test-admin.*
+/installer/test-install.ps1

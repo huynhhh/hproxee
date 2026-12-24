@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full edition. Installs to Program Files on purpose: the program runs as administrator and
+     loads WinDivert.dll from its own folder, so normal users must not be able to replace it. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+  <Product Id="*" Name="hproxee" Language="1033" Version="$(var.Version)"
+           Manufacturer="$(var.Manufacturer)" UpgradeCode="1941EF52-2418-4C9F-9E88-8E77B3422687">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
+             Description="Rule-based proxy client for Windows" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of hproxee is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Condition Message="hproxee needs 64-bit Windows 10 or later."><![CDATA[Installed OR (VersionNT64 >= 603)]]></Condition>
+
+    <Icon Id="app.ico" SourceFile="$(var.Root)\assets\hproxee.ico" />
+    <Property Id="ARPPRODUCTICON" Value="app.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/huynhhh/hproxee" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="hproxee" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <Feature Id="Main" Title="hproxee">
+      <Component Directory="INSTALLFOLDER" Win64="yes">
+        <File Id="gui" Source="$(var.Root)\dist\hproxee.exe" KeyPath="yes">
+          <Shortcut Id="menu" Directory="ProgramMenuFolder" Name="hproxee" Icon="app.ico"
+                    WorkingDirectory="INSTALLFOLDER" Advertise="yes" />
+        </File>
+      </Component>
+      <Component Directory="INSTALLFOLDER" Win64="yes">
+        <File Id="cli" Source="$(var.Root)\dist\hproxee-cli.exe" KeyPath="yes" />
+      </Component>
+      <Component Directory="INSTALLFOLDER" Win64="yes">
+        <File Id="divertdll" Source="$(var.Root)\dist\WinDivert.dll" KeyPath="yes" />
+      </Component>
+      <Component Directory="INSTALLFOLDER" Win64="yes">
+        <File Id="divertsys" Source="$(var.Root)\dist\WinDivert64.sys" KeyPath="yes" />
+      </Component>
+      <Component Directory="INSTALLFOLDER" Win64="yes">
+        <File Id="divertlicense" Source="$(var.Root)\dist\WinDivert-LICENSE.txt" KeyPath="yes" />
+      </Component>
+      <Component Directory="INSTALLFOLDER" Win64="yes">
+        <File Id="licenses" Source="$(var.Root)\dist\THIRD-PARTY-LICENSES.txt" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <!-- Close a running copy. The window may only hide next to the clock, so end it if needed. Then release the driver file before it is deleted. -->
+    <util:CloseApplication Id="close" Target="hproxee.exe" CloseMessage="yes"
+                           ElevatedCloseMessage="yes" RebootPrompt="no" Timeout="5" TerminateProcess="0" />
+    <SetProperty Id="cleanup" Before="cleanup" Sequence="execute"
+                 Value="&quot;[INSTALLFOLDER]hproxee-cli.exe&quot; cleanup" />
+    <CustomAction Id="cleanup" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="deferred"
+                  Impersonate="no" Return="ignore" />
+    <!-- Not while upgrading, so that the user's choice to start with Windows stays. -->
+    <SetProperty Id="startupoff" Before="startupoff" Sequence="execute"
+                 Value="&quot;[INSTALLFOLDER]hproxee-cli.exe&quot; startup off" />
+    <CustomAction Id="startupoff" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="deferred"
+                  Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="startupoff" Before="cleanup">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="cleanup" Before="RemoveFiles">REMOVE="ALL"</Custom>
+    </InstallExecuteSequence>
+
+    <!-- Welcome, ready, finish. The folder is fixed, see above. -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Start hproxee" />
+    <Property Id="WixShellExecTarget" Value="[#gui]" />
+    <CustomAction Id="launch" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="9">NOT Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="9">NOT Installed</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="launch">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
+    </UI>
+  </Product>
+</Wix>

@@ -1,0 +1,3 @@
+# Link the C runtime into the programs, so no Visual C++ package has to be installed.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
